@@ -246,7 +246,7 @@ assert_eq 0 "$rc" "a comment above tar --exclude is no workaround"
 
 echo "== more files than one command line takes"
 mkdir "$repo/many"
-for i in $(seq 1 4000); do printf '{ }\n' >"$repo/many/file-with-a-long-name-to-fill-the-argument-list-$i.nix"; done
+for ((i = 1; i <= 4000; i++)); do printf '{ }\n' >"$repo/many/file-with-a-long-name-to-fill-the-argument-list-$i.nix"; done
 printf '# workaround without a link\n{ }\n' >"$repo/many/zz-last.nix"
 git -C "$repo" add -A
 out=$( (ulimit -s 1024; "$tool" "$repo" -- 'many/*.nix') 2>&1) && rc=0 || rc=$?
