@@ -320,8 +320,9 @@ if [ -n "$PR_BODY" ]; then
         fi
 
         # Look for trailers whether or not the box is ticked: a body that drops the box must not
-        # skip the disclosure check for AI-assisted commits.
-        has_trailer=$(git log "$BASE..HEAD" --grep="Assisted-by:" --format="%h" | head -1 || true)
+        # skip the disclosure check for AI-assisted commits. Git's trailer parser matches the key
+        # case-insensitively and ignores "Assisted-by:" mentioned in a subject or prose.
+        has_trailer=$(git log "$BASE..HEAD" --format='%(trailers:key=Assisted-by,valueonly)' | grep -m1 . || true)
         has_checkbox=""
         if grep -qE -- '^[[:space:]]*[-*][[:space:]]*\[[xX]\][[:space:]]*Follows the \[automation/AI policy\]' <<<"$body_content"; then
             has_checkbox=1
@@ -339,6 +340,12 @@ if [ -n "$PR_BODY" ]; then
                 fail "$PR_BODY: commit has Assisted-by trailer but PR body doesn't tick 'Follows the [automation/AI policy]'"
             fi
             if [ -n "$has_disclosure" ] && [ -n "$has_checkbox" ]; then
+                ok "$PR_BODY: checks automation/AI policy and contains disclosure phrase"
+            fi
+        elif [ -n "$has_disclosure" ]; then
+            if [ -z "$has_checkbox" ]; then
+                fail "$PR_BODY: PR body discloses AI assistance but doesn't tick 'Follows the [automation/AI policy]'"
+            else
                 ok "$PR_BODY: checks automation/AI policy and contains disclosure phrase"
             fi
         elif [ -n "$has_checkbox" ]; then

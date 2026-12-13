@@ -69,6 +69,29 @@ out=$("$tool" --base HEAD~1 --pr-body "$body_human_nobox" "$repo" 2>&1) && rc=0 
 assert_eq 0 "$rc" "human PR without policy checkbox only gets a note"
 assert_eq 1 "$(grep -c 'does not check automation/AI policy' <<<"$out" || true)" "notes missing policy checkbox"
 
+body_disclose_notrailer="$repo/disclose-notrailer.md"
+cat >"$body_disclose_notrailer" <<'MD'
+## Things done
+- [x] Follows the [automation/AI policy]
+Assisted by Antigravity (gemini-3.8-flash).
+MD
+out=$("$tool" --base HEAD~1 --pr-body "$body_disclose_notrailer" "$repo" 2>&1) && rc=0 || rc=$?
+assert_eq 0 "$rc" "disclosure without trailers passes with the policy checkbox"
+assert_eq 1 "$(grep -c 'checks automation/AI policy and contains disclosure phrase' <<<"$out" || true)" "reports disclosure without trailers"
+
+body_disclose_notrailer_nobox="$repo/disclose-notrailer-nobox.md"
+cat >"$body_disclose_notrailer_nobox" <<'MD'
+## Things done
+Assisted by Antigravity (gemini-3.8-flash).
+MD
+out=$("$tool" --base HEAD~1 --pr-body "$body_disclose_notrailer_nobox" "$repo" 2>&1) && rc=0 || rc=$?
+assert_eq 1 "$rc" "disclosure without trailers fails without the policy checkbox"
+
+# A subject that mentions the trailer is not a trailer.
+git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "docs: explain Assisted-by: trailers"
+out=$("$tool" --base HEAD~1 --pr-body "$body_human_nobox" "$repo" 2>&1) && rc=0 || rc=$?
+assert_eq 0 "$rc" "subject mentioning Assisted-by: is not treated as a trailer"
+
 # Add commit with Assisted-by trailer
 git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "assisted commit
 
@@ -101,6 +124,8 @@ Written with assistance from Antigravity (gemini-3.8-flash), with `Assisted-by:`
 MD
 out=$("$tool" --base HEAD~1 --pr-body "$body_ai_disclose_nobox" "$repo" 2>&1) && rc=0 || rc=$?
 assert_eq 1 "$rc" "fails when AI-assisted PR discloses but doesn't tick the policy checkbox"
+assert_eq 0 "$(grep -c 'lacks .Assisted by .... disclosure' <<<"$out" || true)" "recognizes disclosure phrase"
+assert_eq 1 "$(grep -c "doesn't tick 'Follows the \[automation/AI policy\]'" <<<"$out" || true)" "reports missing checkbox for disclosed AI PR"
 
 body_good="$repo/good.md"
 cat >"$body_good" <<'MD'
@@ -110,5 +135,12 @@ Assisted by Antigravity (gemini-3.8-flash).
 MD
 out=$("$tool" --base HEAD~1 --pr-body "$body_good" "$repo" 2>&1) && rc=0 || rc=$?
 assert_eq 1 "$(grep -c 'checks automation/AI policy and contains disclosure phrase' <<<"$out" || true)" "passes good PR body"
+
+# Trailer keys are case-insensitive.
+git -C "$repo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m "assisted commit
+
+Assisted-By: Antigravity (gemini-3.8-flash)"
+out=$("$tool" --base HEAD~1 --pr-body "$body_ai_nodisclose" "$repo" 2>&1) && rc=0 || rc=$?
+assert_eq 1 "$rc" "detects an Assisted-By: trailer"
 
 test_summary
