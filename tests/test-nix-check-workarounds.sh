@@ -229,7 +229,7 @@ out=$("$tool" "$repo" -- bare.nix 2>&1) && rc=0 || rc=$?
 assert_eq "bare.nix:2: workaround comment without a link" "$(head -1 <<<"$out")" "a bare # above a skip is no reason"
 
 echo "== --base: a new skip under an old comment"
-printf '{\n  # Flaky on builders until upstream fixes it.\n  doCheck = true;\n}\n' >"$repo/oldcomment.nix"
+printf '{\n  # Flaky on builders until upstream fixes it.\n  doCheck = true;\n}\n' >"$repo/oldcomment.nix" # no-link: test fixture.
 git -C "$repo" add -A
 git -C "$repo" -c user.email=t@t -c user.name=t commit -q -m oldcomment
 sed -i 's/doCheck = true/doCheck = false/' "$repo/oldcomment.nix"
